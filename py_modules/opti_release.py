@@ -23,7 +23,7 @@ log = logging.getLogger("optiscaler.release")
 # Where builds come from. Without editing the plugin, either can be changed in
 # <plugin data dir>/source.json, e.g. to pin an older build or go back to
 # Sloptiscaler:  {"repo": "justradical/Sloptiscaler", "tag": "finally"}
-DEFAULT_REPO = "YOUR_GITHUB_USER/optiscaler-arm64ec"
+DEFAULT_REPO = "leeford/optiscaler-arm64ec"
 
 
 def _source_override() -> dict:
