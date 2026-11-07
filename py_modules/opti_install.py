@@ -36,7 +36,8 @@ FILES_WE_LEAVE = ("OptiScaler.log", "OptiScaler.ini.bak")
 # The default the shipped ini documents for [Plugins] Path, so the file goes
 # here and Path stays at auto.
 PATCHER_REL = "OptiScaler/plugins/OptiPatcher.asi"
-PATCHER_DIRS = ("OptiScaler/plugins", "OptiScaler")
+# Deepest first, so pruning removes empty children before their parent.
+PATCHER_DIRS = ("OptiScaler/plugins", "OptiScaler/D3D12_OptiScaler", "OptiScaler")
 
 
 class InstallError(Exception):
@@ -134,10 +135,17 @@ def _write_marker(directory: Path, data: dict) -> None:
         json.dump(data, handle, indent=2)
 
 
-def _back_up(target: Path, marker: Optional[dict], backups: dict) -> None:
+def _back_up(target: Path, marker: Optional[dict], backups: dict,
+             directory: Optional[Path] = None) -> None:
+    """Move a file we are about to overwrite aside, unless it is ours already.
+
+    Files are keyed by their path relative to the install directory, so ones in
+    subfolders (OptiScaler/libxess.dll) are recognised as ours on reinstall.
+    """
     if not target.exists():
         return
-    previously_ours = marker is not None and target.name in (marker.get("files") or [])
+    key = target.relative_to(directory).as_posix() if directory else target.name
+    previously_ours = marker is not None and key in (marker.get("files") or [])
     if previously_ours:
         target.unlink()
         return
@@ -147,7 +155,7 @@ def _back_up(target: Path, marker: Optional[dict], backups: dict) -> None:
         target.unlink()
         return
     target.rename(backup)
-    backups[target.name] = backup.name
+    backups[key] = backup.relative_to(directory).as_posix() if directory else backup.name
     log.info("backed up existing %s", target)
 
 
@@ -186,12 +194,26 @@ def install_into(directory: Path, build: Path, dll_name: str,
     if patcher_src is not None:
         patcher_target = directory / PATCHER_REL
         patcher_target.parent.mkdir(parents=True, exist_ok=True)
-        _back_up(patcher_target, marker, backups)
+        _back_up(patcher_target, marker, backups, directory)
         shutil.copy2(patcher_src, patcher_target)
         created.append(PATCHER_REL)
     elif marker and PATCHER_REL in (marker.get("files") or []):
         _restore_one(directory, PATCHER_REL, marker)
         _prune_dirs(directory)
+
+    # The x64 vendor runtimes (XeSS, FidelityFX, D3D12 Agility) OptiScaler loads
+    # from its own OptiScaler/ folder. Builds without the folder skip this.
+    runtime_root = build / release.RUNTIME_DIR
+    if runtime_root.is_dir():
+        for source in sorted(runtime_root.rglob("*")):
+            if not source.is_file():
+                continue
+            relative = source.relative_to(build).as_posix()
+            target = directory / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            _back_up(target, marker, backups, directory)
+            shutil.copy2(source, target)
+            created.append(relative)
 
     ini_target = directory / INI_NAME
     _back_up(ini_target, marker, backups)

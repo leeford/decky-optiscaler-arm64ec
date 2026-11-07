@@ -20,10 +20,12 @@ log = logging.getLogger("optiscaler.release")
 
 # Tags here are not version numbers and an asset can be replaced in place, so
 # the cache is keyed on the asset's sha256.
-REPO = "justradical/Sloptiscaler"
+# Where builds come from. OPTISCALER_RELEASE_REPO overrides it without editing
+# the plugin, e.g. to go back to "justradical/Sloptiscaler".
+REPO = os.environ.get("OPTISCALER_RELEASE_REPO") or "YOUR_GITHUB_USER/optiscaler-arm64ec"
 RELEASE_URL = f"https://github.com/{REPO}/releases/latest"
 API_ROOT = "https://api.github.com"
-USER_AGENT = "OptiScaler-decky/1.0 (+https://github.com/justradical/Sloptiscaler)"
+USER_AGENT = f"OptiScaler-decky/1.0 (+https://github.com/{REPO})"
 
 # Upstream names it like OptiScaler-SGSR2-arm64ec-727b8dd.zip, but a release
 # that names its zip anything else is still the build we want.
@@ -31,8 +33,11 @@ ASSET_PATTERN = re.compile(r"arm64ec.*\.zip$", re.IGNORECASE)
 _HASH_IN_NAME = re.compile(r"-([0-9a-f]{7,40})\.zip$", re.IGNORECASE)
 
 # Only these come out of the zip, so a crafted path cannot escape the build dir.
+# OptiScaler/ holds the x64 XeSS, FidelityFX and D3D12 runtimes; directory
+# prefixes are matched case-insensitively ("Licenses/" or "licenses/").
 WANTED_FILES = ("OptiScaler.dll", "OptiScaler.ini", "README.md")
-WANTED_DIRS = ("licenses/",)
+WANTED_DIRS = ("licenses/", "optiscaler/")
+RUNTIME_DIR = "OptiScaler"
 
 DLL_NAME = "OptiScaler.dll"
 INI_NAME = "OptiScaler.ini"
@@ -281,7 +286,9 @@ def _extract(zip_path: Path, build: Path) -> None:
             for name in names:
                 if name.endswith("/"):
                     continue
-                wanted = name in WANTED_FILES or name.startswith(WANTED_DIRS)
+                wanted = name in WANTED_FILES or name.lower().startswith(WANTED_DIRS)
+                if ".." in name.split("/"):
+                    continue
                 if not wanted:
                     continue
                 # name is matched against a fixed whitelist above, so it cannot
