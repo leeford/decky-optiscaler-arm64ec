@@ -5,6 +5,7 @@ import {
   PanelSection,
   PanelSectionRow,
   Spinner,
+  Tabs,
   ToggleField,
   staticClasses,
 } from "@decky/ui";
@@ -33,6 +34,7 @@ import {
   uninstallGame,
   updateGameSettings,
 } from "./api";
+import { LiveTab } from "./live";
 import { readLaunchOptions, writeLaunchOptions } from "./steam";
 
 // Decky tears the panel down whenever a menu takes the foreground, so state
@@ -47,6 +49,7 @@ interface PanelCache {
   optipatcher: boolean;
   selected: string[];
   lastGameScan: number;
+  tab: string;
 }
 
 const cache: PanelCache = {
@@ -59,6 +62,7 @@ const cache: PanelCache = {
   optipatcher: false,
   selected: [],
   lastGameScan: 0,
+  tab: "live",
 };
 
 // Read __optiscaler.mounts in the Steam console: a climbing count means the
@@ -126,14 +130,14 @@ function BuildSection({
   return (
     <PanelSection title="OptiScaler build">
       <PanelSectionRow>
-        <Field label="Version" focusable={true} bottomSeparator="none">
+        <Field childrenLayout="below" label="Version" focusable={true} bottomSeparator="none">
           {status}
         </Field>
       </PanelSectionRow>
 
       {patcher.installed && (
         <PanelSectionRow>
-          <Field label="OptiPatcher" focusable={true} bottomSeparator="none">
+          <Field childrenLayout="below" label="OptiPatcher" focusable={true} bottomSeparator="none">
             {/* The base version stays put across rebuilds of the rolling tag,
                 so the build id is what tells two releases apart. */}
             {[patcher.local_version, patcher.local_build].filter(Boolean).join(" · ")}
@@ -215,6 +219,7 @@ function Content() {
   const [spoof, setSpoof] = useCached("spoof");
   const [optipatcher, setOptipatcher] = useCached("optipatcher");
   const [selected, setSelected] = useCached("selected");
+  const [tab, setTab] = useCached("tab");
   const [busy, setBusy] = useState<string>("");
   const [loadError, setLoadError] = useState<string>("");
 
@@ -493,7 +498,7 @@ function Content() {
     return (
       <PanelSection title="OptiScaler">
         <PanelSectionRow>
-          <Field label="Something went wrong" focusable={true}>
+          <Field childrenLayout="below" label="Something went wrong" focusable={true}>
             {loadError}
           </Field>
         </PanelSectionRow>
@@ -519,28 +524,19 @@ function Content() {
   const installed = Boolean(details?.installed);
   const buildReady = state.build.installed;
 
-  return (
+  const setupTab = (
     <>
-      <BuildSection
-        build={state.build}
-        patcher={state.patcher}
-        busy={busy}
-        managedCount={state.managed_count}
-        onCheck={runCheck}
-        onDownload={runDownload}
-        onRefreshInstalls={runRefresh}
-      />
-
-      <PanelSection title="Per-game setup">
+      <PanelSection>
         {games.length === 0 ? (
           <PanelSectionRow>
-            <Field label="No games found" focusable={true}>
+            <Field childrenLayout="below" label="No games found" focusable={true}>
               No installed Steam games were detected.
             </Field>
           </PanelSectionRow>
         ) : (
           <PanelSectionRow>
             <DropdownItem
+              layout="below"
               label="Game"
               menuLabel="Choose a game"
               rgOptions={gameOptions}
@@ -559,7 +555,7 @@ function Content() {
         {details && (
           <>
             <PanelSectionRow>
-              <Field label="Status" focusable={true} bottomSeparator="none">
+              <Field childrenLayout="below" label="Status" focusable={true} bottomSeparator="none">
                 {installed
                   ? `Installed as ${details.manifest?.dll} (build ${
                       details.manifest?.version || "?"
@@ -570,6 +566,7 @@ function Content() {
 
             <PanelSectionRow>
               <DropdownItem
+                layout="below"
                 label="Loader DLL"
                 description="The filename OptiScaler is installed as. Change it if another mod already uses this name."
                 menuLabel="Loader DLL"
@@ -598,7 +595,7 @@ function Content() {
             </PanelSectionRow>
 
             <PanelSectionRow>
-              <Field label="Install locations" focusable={true} bottomSeparator="none" />
+              <Field childrenLayout="below" label="Install locations" focusable={true} bottomSeparator="none" />
             </PanelSectionRow>
 
             <TargetList targets={details.targets} selected={selected} onToggle={toggleTarget} />
@@ -643,10 +640,25 @@ function Content() {
           </>
         )}
       </PanelSection>
+    </>
+  );
+
+  const buildTab = (
+    <>
+      <BuildSection
+        build={state.build}
+        patcher={state.patcher}
+        busy={busy}
+        managedCount={state.managed_count}
+        onCheck={runCheck}
+        onDownload={runDownload}
+        onRefreshInstalls={runRefresh}
+      />
 
       <PanelSection title="Defaults for new games">
         <PanelSectionRow>
           <DropdownItem
+            layout="below"
             label="Loader DLL"
             menuLabel="Default loader DLL"
             rgOptions={dllOptions}
@@ -681,11 +693,26 @@ function Content() {
       </PanelSection>
     </>
   );
+
+  // Tabs need a sized box inside the Quick Access panel.
+  return (
+    <div style={{ height: "95%", width: "300px", position: "fixed", marginTop: "-12px", overflow: "hidden" }}>
+      <Tabs
+        activeTab={tab}
+        onShowTab={(next: string) => setTab(next)}
+        tabs={[
+          { id: "live", title: "Live", content: <LiveTab visible={visible && tab === "live"} /> },
+          { id: "setup", title: "Setup", content: setupTab },
+          { id: "build", title: "Build", content: buildTab },
+        ]}
+      />
+    </div>
+  );
 }
 
 export default definePlugin(() => ({
   name: "OptiScaler",
-  titleView: <div className={staticClasses.Title}>OptiScaler (ARM64EC)</div>,
+  titleView: <div className={staticClasses.Title}>OptiScaler</div>,
   content: <Content />,
   icon: <FaExpandArrowsAlt />,
   // Keep the panel mounted so opening a dropdown does not tear it down.

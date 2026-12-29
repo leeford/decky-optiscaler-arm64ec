@@ -31,7 +31,8 @@ VALID_DLLS = {name for name, _ in DLL_CHOICES}
 DEFAULT_DLL = "dxgi.dll"
 
 INI_NAME = "OptiScaler.ini"
-FILES_WE_LEAVE = ("OptiScaler.log", "OptiScaler.ini.bak")
+FILES_WE_LEAVE = ("OptiScaler.log", "OptiScaler.ini.bak", "OptiScaler.status",
+                  "OptiScaler.upscaler", "OptiScaler.ffxversion", "OptiScaler.overlay")
 
 # The default the shipped ini documents for [Plugins] Path, so the file goes
 # here and Path stays at auto.

@@ -8,6 +8,7 @@ import decky
 
 import opti_paths as paths
 import opti_release as release
+import opti_control as control
 import opti_games as games
 import opti_install as installer
 import opti_profiles as profiles
@@ -326,6 +327,45 @@ class Plugin:
                        changed=merged != current)
         except Exception as exc:  # noqa: BLE001
             return _fail(f"Could not build launch options: {exc}")
+
+    async def get_live(self, appid: str) -> dict:
+        try:
+            manifest = installer.read_install_manifest(str(appid))
+            if not manifest:
+                return _ok(installed=False)
+            return _ok(installed=True, **control.read_live(manifest["directories"]))
+        except Exception as exc:  # noqa: BLE001
+            return _fail(f"Could not read status: {exc}")
+
+    async def set_upscaler(self, appid: str, code: str) -> dict:
+        try:
+            manifest = installer.read_install_manifest(str(appid))
+            if not manifest:
+                return _fail("OptiScaler is not installed in that game")
+            control.write_choice(manifest["directories"], str(code))
+            return _ok()
+        except (OSError, ValueError) as exc:
+            return _fail(f"Could not set the upscaler: {exc}")
+
+    async def set_ffx_version(self, appid: str, version: str) -> dict:
+        try:
+            manifest = installer.read_install_manifest(str(appid))
+            if not manifest:
+                return _fail("OptiScaler is not installed in that game")
+            control.write_version(manifest["directories"], str(version))
+            return _ok()
+        except (OSError, ValueError) as exc:
+            return _fail(f"Could not set the FSR version: {exc}")
+
+    async def set_overlay(self, appid: str, show: bool) -> dict:
+        try:
+            manifest = installer.read_install_manifest(str(appid))
+            if not manifest:
+                return _fail("OptiScaler is not installed in that game")
+            control.write_overlay(manifest["directories"], bool(show))
+            return _ok()
+        except OSError as exc:
+            return _fail(f"Could not set the on-screen readout: {exc}")
 
     async def log_frontend(self, message: str) -> None:
         log.info("OptiScaler frontend: %s", message)

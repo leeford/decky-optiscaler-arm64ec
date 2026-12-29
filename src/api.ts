@@ -137,3 +137,23 @@ export const computeLaunchOptions = callable<
 >("compute_launch_options");
 
 export const logFrontend = callable<[message: string], void>("log_frontend");
+
+export interface Live extends Result {
+  installed: boolean;
+  active?: boolean;
+  seen?: boolean;
+  choice?: string;
+  input?: string;
+  upscaler?: string;
+  render?: string;
+  output?: string;
+  options?: string[];
+  version?: string;
+  overlay?: boolean;
+  versions?: string[];
+}
+
+export const getLive = callable<[appid: string], Live>("get_live");
+export const setUpscaler = callable<[appid: string, code: string], Result>("set_upscaler");
+export const setFfxVersion = callable<[appid: string, version: string], Result>("set_ffx_version");
+export const setOverlay = callable<[appid: string, show: boolean], Result>("set_overlay");
